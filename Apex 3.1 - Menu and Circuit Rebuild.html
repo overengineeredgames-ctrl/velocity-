@@ -281,7 +281,7 @@ document.querySelectorAll('[data-k]').forEach(el=>{
   el.addEventListener('pointerdown',e=>{keys[k]=1;startAudio();e.preventDefault();});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=0));
 });
-var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,shk=0,tireL=1,pitT=0,diff=1,gAt=null;
+var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,tireL=1,pitT=0,diff=1,gAt=null;
 let menuOpen=true,trainingMode=false,trainingCheckpoint=0;
 const car={x:0,z:0,h:0,v:0,steer:0};
 let idx=N-14,half=false,lapStart=performance.now(),best=Infinity,lastIdx=idx;
@@ -422,7 +422,7 @@ const arrows=new R.InstancedMesh(new R.ConeGeometry(0.9,2.4,3).rotateX(Math.PI/2
 arrows.frustumCulled=false;scene.add(arrows);
 document.getElementById('ln').onclick=()=>{const v=!arrows.visible;arrows.visible=v;lineM.visible=v;};
 // ---- Loop ----
-let prev=performance.now(),shT=0;
+let prev=performance.now();
 // Graphics pass: enable real-time shadows on existing trackside and vehicle geometry.
 if(ren.shadowMap.enabled){scene.traverse(o=>{if(o.isMesh||o.isInstancedMesh){o.castShadow=true;o.receiveShadow=true;}});}
 
@@ -455,7 +455,7 @@ function frame(now){
   car.h+=yaw*dt;
   car.x+=-Math.sin(car.h)*car.v*dt;car.z+=-Math.cos(car.h)*car.v*dt;
   const lim=W/2+9;
-  if(Math.abs(lat)>lim){const r=Rt[idx],s=Math.sign(lat),ex=Math.abs(lat)-lim;car.x-=r.x*s*ex;car.z-=r.z*s*ex;car.v*=Math.max(0,1-2.5*dt);if(shk<0.1&&navigator.vibrate)navigator.vibrate(25);shk=0.15;}
+  if(Math.abs(lat)>lim){car.v*=Math.max(0,1-1.2*dt);}
   // lap timing
   if(!trainingMode&&lastIdx>N*0.9&&idx<N*0.1){if(half){const t=now-lapStart;$('last').textContent=fmt(t);if(t<best){best=t;$('best').textContent=fmt(t);ghost=rec;gAt=new Array(N).fill(null);ghost.forEach(e=>{if(gAt[e[4]]===null)gAt[e[4]]=e[0];});}lapsDone++;if(lapsDone>=3&&!fin){fin=true;const rk=1+ai.filter(a=>a.s>(plaps+1)*N+idx).length,el=$('res');el.innerHTML=(rk===1?'<b>🏆 You won!</b>':'<b>Finished P'+rk+'/'+(ai.length+1)+'</b>')+'<br>Best lap '+fmt(best)+'<br>Tap or press R to race again';el.style.display='block';el.onclick=reset;}}lapStart=now;half=false;plaps++;rec=[];gi=0;}
   if(idx>N*0.45&&idx<N*0.55)half=true;lastIdx=idx;
@@ -469,7 +469,7 @@ function frame(now){
     const px=p.x+(q.x-p.x)*f+r.x*a.lane,pz=p.z+(q.z-p.z)*f+r.z*a.lane;
     a.g.position.set(px,0,pz);a.g.rotation.y=Math.atan2(T[k].x,T[k].z);a.x=px;a.z=pz;if(trainingMode){a.g.visible=false;return;}
     const dx=car.x-px,dz=car.z-pz,d=Math.hypot(dx,dz);
-    if(d<2.3&&d>0.01){car.x+=dx/d*(2.3-d);car.z+=dz/d*(2.3-d);car.v*=Math.max(0,1-5*dt);shk=0.08;}
+    if(d<2.3&&d>0.01){a.v*=Math.max(0,1-2*dt);}
     const rx=-dx,rz=-dz,fx=-Math.sin(car.h),fz=-Math.cos(car.h),fwd=rx*fx+rz*fz,lat=Math.abs(rx*fz-rz*fx);
     if(go&&K.up&&fwd>3&&fwd<35&&lat<2.5)car.v+=9*dt;
   });
@@ -493,7 +493,6 @@ function frame(now){
     rg.attributes.position.needsUpdate=true;rain.position.set(car.x,0,car.z);}
   // camera & rig
   rig.position.set(car.x,0,car.z);rig.rotation.y=car.h;
-  const k=car.v/95;shT+=dt*(20+car.v*.4);
   cams.position.set(0,1.05,0);
   cams.rotation.set(0,0,0);
   wheel.rotation.z=car.steer*1.2;tires.forEach(t=>{t.pivot.rotation.y=car.steer*0.45;t.spin.rotation.x-=car.v*dt/0.34;t.spin.children[1].material.color.setHSL(0.14*tireL,1,0.5);});
