@@ -73,6 +73,7 @@ canvas{display:block}
 </div></div>
 <div id="trainingHud"><b>DRIVING SCHOOL</b><br><span id="trainingText">Checkpoint 1 / 6 · Follow the cyan gates</span></div>
 <div class="hud" id="times">Lap: <b id="cur">0:00.000</b><br>Last: <span id="last">-</span><br>Best: <span id="best">-</span><br>Pos: <b id="pos">-</b><br>Tires: <b id="tyre">100</b>%<br>Δ <b id="dlt">-</b></div>
+<div class="hud" id="penalty" style="top:calc(env(safe-area-inset-top,0px) + 122px);left:10px;font-size:11px">Contacts: 0 / 3</div>
 <canvas class="hud" id="map" width="220" height="220"></canvas>
 <div class="hud" id="spd"><span id="kmh">0</span><small>mph · G<span id="gear">1</span><br>DRS <span id="drsv">100</span>% · T<span id="tgt">0</span></small></div>
 <div class="hud" id="hint">Arrows / WASD to drive · R to reset<br>Tuck in behind a rival for a slipstream boost<br>T or tap the weather chip for rain<br>Your best lap becomes a cyan ghost car<br>Hold E (or the DRS button) on straights for a speed boost<br>Tires wear: stop 2s on the blue strip by the start line to change them<br>Follow the arrows: green = right speed, red = brake, blue = go faster (tap Line to hide)<br>On phone: use the buttons</div>
@@ -173,12 +174,18 @@ function ribbon(o1,o2,y,col){
   g.setIndex(idx);g.computeVertexNormals();
   scene.add(new R.Mesh(g,new R.MeshLambertMaterial({vertexColors:true,side:R.DoubleSide})));
 }
-const asph=[new R.Color(0x3a3a40),new R.Color(0x404046)],red=new R.Color(0xd62020),wht=new R.Color(0xf2f2f2);
-ribbon(-W/2,W/2,0,i=>asph[Math.floor(i/6)%2]);
+const asph=new R.Color(0x292b30),red=new R.Color(0xd71920),wht=new R.Color(0xf5f5f5);
+const greenRun=new R.Color(trackKey==='desert'?0xc3a35d:(trackKey==='forest'?0x3d7048:0x398b55));
+const blueRun=new R.Color(0x2477bd);
+ribbon(-W/2,W/2,0,()=>asph);
 const curb=i=>Math.floor(i/2)%2?red:wht;
-ribbon(W/2,W/2+1.6,0.02,curb);ribbon(-W/2-1.6,-W/2,0.02,curb);
-ribbon(-W/2+0.3,-W/2+0.6,0.03,()=>wht);ribbon(W/2-0.6,W/2-0.3,0.03,()=>wht);
-const pitC=new R.Color(0x1d6fd8);ribbon(-W/2+0.8,-W/2+2.6,0.035,i=>(i>N*0.96||i<N*0.03)?pitC:asph[Math.floor(i/6)%2]);
+ribbon(W/2,W/2+2.2,0.025,curb);ribbon(-W/2-2.2,-W/2,0.025,curb);
+// Modern circuit runoff: broad green/blue painted strips and crisp white boundaries.
+ribbon(W/2+2.2,W/2+6.8,0.018,i=>((Math.floor(i/5)%8)<2)?blueRun:greenRun);
+ribbon(-W/2-6.8,-W/2-2.2,0.018,i=>((Math.floor(i/5)%8)<2)?blueRun:greenRun);
+ribbon(W/2+6.8,W/2+7.15,0.03,()=>wht);ribbon(-W/2-7.15,-W/2-6.8,0.03,()=>wht);
+ribbon(-W/2+0.15,-W/2+0.38,0.04,()=>wht);ribbon(W/2-0.38,W/2-0.15,0.04,()=>wht);
+const pitC=new R.Color(0x1d6fd8);ribbon(-W/2+0.8,-W/2+2.6,0.045,i=>(i>N*0.96||i<N*0.03)?pitC:asph);
 
 // start line + gantry
 (function(){
@@ -282,10 +289,11 @@ document.querySelectorAll('[data-k]').forEach(el=>{
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=0));
 });
 var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,tireL=1,pitT=0,diff=1,gAt=null;
+let collisionHits=0,collisionCooldown=0,timePenalty=0,raceElapsed=0;
 let menuOpen=true,trainingMode=false,trainingCheckpoint=0;
 const car={x:0,z:0,h:0,v:0,steer:0};
 let idx=N-14,half=false,lapStart=performance.now(),best=Infinity,lastIdx=idx;
-function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;pitT=0;document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
+function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;pitT=0;collisionHits=0;collisionCooldown=0;timePenalty=0;raceElapsed=0;$('penalty').textContent='Contacts: 0 / 3';$('penalty').style.color='#fff';document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
 reset();
 const fmt=t=>{const m=Math.floor(t/60000),s=((t%60000)/1000).toFixed(3).padStart(6,'0');return m+':'+s;};
 function near(){let best=1e12,b=idx;
@@ -427,8 +435,8 @@ let prev=performance.now();
 if(ren.shadowMap.enabled){scene.traverse(o=>{if(o.isMesh||o.isInstancedMesh){o.castShadow=true;o.receiveShadow=true;}});}
 
 function frame(now){
-  const dt=Math.min(0.05,(now-prev)/1000);prev=now;
-  if(!menuOpen&&!go&&!trainingMode){raceT+=dt;if(raceT>5.6){go=true;lapStart=now;rec=[];gi=0;}}
+  const dt=Math.min(0.05,(now-prev)/1000);prev=now;if(collisionCooldown>0)collisionCooldown=Math.max(0,collisionCooldown-dt);if(go&&!fin)raceElapsed+=dt;
+  if(!menuOpen&&!go&&!trainingMode){raceT+=dt;if(raceT>5.6){go=true;lapStart=now;raceElapsed=0;rec=[];gi=0;}}
   const nOn=menuOpen||trainingMode?0:(go?0:Math.min(5,Math.floor(raceT)));
   if(menuOpen){lightsEl.style.opacity=0;}else if(trainingMode){lightsEl.style.opacity=0;}
   lightEls.forEach((e,i)=>e.className=i<nOn?'on':'');
@@ -457,7 +465,7 @@ function frame(now){
   const lim=W/2+9;
   if(Math.abs(lat)>lim){car.v*=Math.max(0,1-1.2*dt);}
   // lap timing
-  if(!trainingMode&&lastIdx>N*0.9&&idx<N*0.1){if(half){const t=now-lapStart;$('last').textContent=fmt(t);if(t<best){best=t;$('best').textContent=fmt(t);ghost=rec;gAt=new Array(N).fill(null);ghost.forEach(e=>{if(gAt[e[4]]===null)gAt[e[4]]=e[0];});}lapsDone++;if(lapsDone>=3&&!fin){fin=true;const rk=1+ai.filter(a=>a.s>(plaps+1)*N+idx).length,el=$('res');el.innerHTML=(rk===1?'<b>🏆 You won!</b>':'<b>Finished P'+rk+'/'+(ai.length+1)+'</b>')+'<br>Best lap '+fmt(best)+'<br>Tap or press R to race again';el.style.display='block';el.onclick=reset;}}lapStart=now;half=false;plaps++;rec=[];gi=0;}
+  if(!trainingMode&&lastIdx>N*0.9&&idx<N*0.1){if(half){const t=now-lapStart;$('last').textContent=fmt(t);if(t<best){best=t;$('best').textContent=fmt(t);ghost=rec;gAt=new Array(N).fill(null);ghost.forEach(e=>{if(gAt[e[4]]===null)gAt[e[4]]=e[0];});}lapsDone++;if(lapsDone>=3&&!fin){fin=true;const rk=1+ai.filter(a=>a.s>(plaps+1)*N+idx).length,el=$('res');el.innerHTML=(rk===1?'<b>🏆 You won!</b>':'<b>Finished P'+rk+'/'+(ai.length+1)+'</b>')+'<br>Best lap '+fmt(best)+'<br>Race time '+fmt(raceElapsed*1000)+'<br>'+(timePenalty?'5-second collision penalty · Adjusted '+fmt(raceElapsed*1000+timePenalty*1000):'No time penalties')+'<br>Tap or press R to race again';el.style.display='block';el.onclick=reset;}}lapStart=now;half=false;plaps++;rec=[];gi=0;}
   if(idx>N*0.45&&idx<N*0.55)half=true;lastIdx=idx;
   // ghost
   if(go&&!fin)rec.push([now-lapStart,car.x,car.z,car.h,idx]);
@@ -469,7 +477,22 @@ function frame(now){
     const px=p.x+(q.x-p.x)*f+r.x*a.lane,pz=p.z+(q.z-p.z)*f+r.z*a.lane;
     a.g.position.set(px,0,pz);a.g.rotation.y=Math.atan2(T[k].x,T[k].z);a.x=px;a.z=pz;if(trainingMode){a.g.visible=false;return;}
     const dx=car.x-px,dz=car.z-pz,d=Math.hypot(dx,dz);
-    if(d<2.3&&d>0.01){a.v*=Math.max(0,1-2*dt);}
+    if(d<2.65&&d>0.01){
+      a.v*=Math.max(0,1-2*dt);
+      if(go&&!fin&&collisionCooldown<=0){
+        collisionHits++;collisionCooldown=1.15;
+        const nx=dx/d,nz=dz/d;
+        car.x+=nx*1.15;car.z+=nz*1.15;car.v*=0.48;
+        if(collisionHits>3&&timePenalty===0){
+          timePenalty=5;
+          $('penalty').textContent='PENALTY: +5.0s · '+collisionHits+' contacts';
+          $('penalty').style.color='#ff6868';
+        }else{
+          $('penalty').textContent='Contacts: '+collisionHits+' / 3';
+          $('penalty').style.color=collisionHits>=3?'#ffd166':'#fff';
+        }
+      }
+    }
     const rx=-dx,rz=-dz,fx=-Math.sin(car.h),fz=-Math.cos(car.h),fwd=rx*fx+rz*fz,lat=Math.abs(rx*fz-rz*fx);
     if(go&&K.up&&fwd>3&&fwd<35&&lat<2.5)car.v+=9*dt;
   });
