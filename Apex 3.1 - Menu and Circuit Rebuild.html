@@ -622,7 +622,7 @@ function frame(now){
     dxc.restore();
   };
   drawWarn('tire',19,116,tireL<.25,'#ff2929');
-  drawWarn('engine',57,116,engineFailed||engineHeat>=75,'#ff2929');
+  drawWarn('engine',57,116,useD||engineFailed||engineHeat>=75,'#ff2929');
   drawWarn('fuel',95,116,fuel<15,'#ff2929');
   dxc.strokeStyle='rgba(255,255,255,.75)';dxc.lineWidth=2;dxc.strokeRect(1,1,126,126);dtx.needsUpdate=true;
   const lit=car.v>1?Math.floor(((car.v%12)/12)*10):0;
