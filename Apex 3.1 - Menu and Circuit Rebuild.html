@@ -509,7 +509,7 @@ function frame(now){
   if(useD){car.v+=14*dt;drsC=Math.max(0,drsC-0.3*dt);engineHeat=Math.min(100,engineHeat+dt*13);}
   else{drsC=Math.min(1,drsC+0.12*dt);engineHeat=Math.max(0,engineHeat-dt*(engineFailed?0.5:8));}
   if(engineHeat>=100&&!engineFailed){engineFailed=true;car.v*=0.42;$('penalty').textContent='ENGINE POP · BOOST DISABLED · PIT FOR REPAIR';$('penalty').style.color='#ff3838';}
-  w2.rotation.x+=((useD?-0.05:0.3)-w2.rotation.x)*Math.min(1,dt*10);$('drsv').textContent=Math.round(drsC*100);
+  w2.rotation.x+=((useD?-0.05:0.3)-w2.rotation.x)*Math.min(1,dt*10);const drsvEl=$('drsv');if(drsvEl)drsvEl.textContent=Math.round(drsC*100);
   if(go&&!fin){tireL=Math.max(0,tireL-dt*(0.001+0.012*Math.abs(car.steer)*car.v/95+(K.down?0.004*car.v/95:0)));fuel=Math.max(0,fuel-dt*(0.012+0.024*(car.v/95)+(useD?0.006:0)));if(fuel<=0)car.v=Math.max(0,car.v-18*dt);}
   const pitEl=$('pit');
   const inPit=Math.hypot(car.x-pitBoxCenter.x,car.z-pitBoxCenter.z)<11;
