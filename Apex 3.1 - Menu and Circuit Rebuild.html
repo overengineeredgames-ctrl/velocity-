@@ -249,7 +249,7 @@ const w2=new R.Mesh(new R.BoxGeometry(2.2,0.03,0.26),mR);w2.position.set(0,0.23,
 [-1,1].forEach(s=>{const ep=new R.Mesh(new R.BoxGeometry(0.04,0.3,0.72),mW);ep.position.set(s*1.16,0.2,-4.03);rig.add(ep);});
 const pyl=new R.Mesh(new R.BoxGeometry(0.07,0.36,0.5),mG);pyl.position.set(0,0.33,-3.85);rig.add(pyl);
 const wheel=new R.Group();
-const dc=document.createElement('canvas');dc.width=128;dc.height=64;const dxc=dc.getContext('2d'),dtx=new R.CanvasTexture(dc);
+const dc=document.createElement('canvas');dc.width=128;dc.height=128;const dxc=dc.getContext('2d'),dtx=new R.CanvasTexture(dc);
 const revs=[];
 const mCf=new R.MeshLambertMaterial({color:0x1b1b1f}),mRub=new R.MeshLambertMaterial({color:0x0b0b0b});
 wheel.add(new R.Mesh(new R.BoxGeometry(0.27,0.11,0.03),mCf));
@@ -258,7 +258,7 @@ const acc=new R.Mesh(new R.BoxGeometry(0.27,0.012,0.032),mR);acc.position.y=-0.0
   const g=new R.Mesh(new R.BoxGeometry(0.07,0.17,0.05),mRub);g.position.set(s*0.155,-0.02,0);wheel.add(g);
   const kn=new R.Mesh(new R.CylinderGeometry(0.018,0.018,0.02,12).rotateX(Math.PI/2),mG);kn.position.set(s*0.045,-0.022,0.02);wheel.add(kn);
 });
-const disp=new R.Mesh(new R.PlaneGeometry(0.11,0.055),new R.MeshBasicMaterial({map:dtx}));disp.position.set(0,0.012,0.0165);wheel.add(disp);
+const disp=new R.Mesh(new R.PlaneGeometry(0.105,0.105),new R.MeshBasicMaterial({map:dtx}));disp.position.set(0,0.012,0.0165);wheel.add(disp);
 [[-0.105,0.03,0xff2020],[-0.07,0.03,0xffd500],[-0.105,-0.012,0x2288ff],[-0.07,-0.012,0x22cc55],[0.105,0.03,0xff8800],[0.07,0.03,0xffffff],[0.105,-0.012,0xff2020],[0.07,-0.012,0x8844ff]].forEach(b=>{
   const bt=new R.Mesh(new R.CylinderGeometry(0.013,0.013,0.012,10).rotateX(Math.PI/2),new R.MeshBasicMaterial({color:b[2]}));bt.position.set(b[0],b[1],0.02);wheel.add(bt);});
 for(let i=0;i<9;i++){const m=new R.MeshBasicMaterial({color:0x222222});revs.push(m.color);const l=new R.Mesh(new R.BoxGeometry(0.018,0.01,0.01),m);l.position.set(-0.08+i*0.02,0.064,0.01);wheel.add(l);}
@@ -511,8 +511,7 @@ function frame(now){
   $('cur').textContent=go?fmt(now-lapStart):'0:00.000';drawMap();
   const pp=plaps*N+idx;$('pos').textContent='P'+(1+ai.filter(a=>a.s>pp).length)+'/'+(ai.length+1)+' · Lap '+Math.min(3,lapsDone+1)+'/3';
   const gr=Math.min(8,1+Math.floor(car.v/12));
-  dxc.fillStyle='#04120a';dxc.fillRect(0,0,128,64);dxc.fillStyle='#4dff88';dxc.font='bold 34px monospace';dxc.textAlign='center';dxc.fillText(Math.round(car.v*2.237),64,36);
-  dxc.font='bold 16px monospace';dxc.fillStyle='#ffd500';dxc.fillText('MPH  G'+gr,64,58);dtx.needsUpdate=true;
+  dxc.clearRect(0,0,128,128);dxc.fillStyle='#07101b';dxc.fillRect(0,0,128,128);dxc.drawImage(mc,0,0,128,128);dxc.strokeStyle='rgba(255,255,255,.75)';dxc.lineWidth=2;dxc.strokeRect(1,1,126,126);dtx.needsUpdate=true;
   const lit=car.v>1?Math.floor(((car.v%12)/12)*10):0;
   revs.forEach((c,i)=>c.setHex(i<lit?(i<3?0x00ff44:i<6?0xff2200:0x2288ff):0x222222));
   if(sqg){const sl=Math.max(0,Math.abs(car.steer)*car.v/95-0.35)+(K.down&&car.v>50?0.2:0);sqg.gain.value=Math.min(0.03,sl*0.05);sq.frequency.value=780+car.v*2;}
