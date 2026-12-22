@@ -496,7 +496,7 @@ function frame(now){
   cams.position.set(0,1.05,0);
   cams.rotation.set(0,0,0);
   wheel.rotation.z=car.steer*1.2;tires.forEach(t=>{t.pivot.rotation.y=car.steer*0.45;t.spin.rotation.x-=car.v*dt/0.34;t.spin.children[1].material.color.setHSL(0.14*tireL,1,0.5);});
-  const hf=(58+k*32)*Math.PI/180,asp=innerWidth/innerHeight,tgtF=asp<1?Math.min(105,2*Math.atan(Math.tan(hf/2)/asp)*57.3):72+k*38;
+  const speedFactor=Math.min(1,car.v/95),hf=(58+speedFactor*32)*Math.PI/180,asp=innerWidth/innerHeight,tgtF=asp<1?Math.min(105,2*Math.atan(Math.tan(hf/2)/asp)*57.3):72+speedFactor*38;
   cam.fov+=(tgtF-cam.fov)*Math.min(1,dt*4);cam.updateProjectionMatrix();
   ren.render(scene,cam);
   {const rr=document.getElementById('rear').getBoundingClientRect(),vw=rr.width,vh=rr.height,vx=rr.left,vy=innerHeight-rr.bottom;
