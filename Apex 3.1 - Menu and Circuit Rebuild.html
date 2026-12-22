@@ -524,8 +524,8 @@ function frame(now){
   const inPit=Math.hypot(car.x-pitBoxCenter.x,car.z-pitBoxCenter.z)<11;
   if(go&&!fin&&inPit&&car.v<2&&(tireL<0.99||fuel<99||engineFailed)){pitT+=dt;if(pitT>=3){tireL=1;fuel=100;engineHeat=0;engineFailed=false;pitT=0;const penaltyEl=$('penalty');if(penaltyEl){penaltyEl.textContent='PIT SERVICE COMPLETE';penaltyEl.style.color='#75ff9b';}}if(pitEl){pitEl.style.display='block';pitEl.textContent='PIT SERVICE · TYRES · FUEL · ENGINE '+Math.round(Math.min(100,pitT/3*100))+'%';}}
   else{pitT=0;if(pitEl){if(go&&!fin&&inPit&&(tireL<0.7||fuel<35||engineFailed)){pitEl.style.display='block';pitEl.textContent='PIT BOX · STOP FOR SERVICE';}else pitEl.style.display='none';}}
-  $('tyre').textContent=Math.round(tireL*100);
-  const dl=$('dlt');if(ghost&&gAt&&go&&!fin&&gAt[idx]!=null){const dd=((now-lapStart)-gAt[idx])/1000;dl.textContent=(dd>0?'+':'')+dd.toFixed(2);dl.style.color=dd>0?'#ff6b6b':'#5dff8a';}else{dl.textContent='-';dl.style.color='';}
+  const tyreEl=$('tyre');if(tyreEl)tyreEl.textContent=Math.round(tireL*100);
+  const dl=$('dlt');if(dl){if(ghost&&gAt&&go&&!fin&&gAt[idx]!=null){const dd=((now-lapStart)-gAt[idx])/1000;dl.textContent=(dd>0?'+':'')+dd.toFixed(2);dl.style.color=dd>0?'#ff6b6b':'#5dff8a';}else{dl.textContent='-';dl.style.color='';}}
   car.v-=(2+car.v*car.v*0.0007)*dt;
   if(off)car.v-=(8+car.v*0.2)*dt;
   car.v=Math.max(0,car.v);
