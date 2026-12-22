@@ -126,10 +126,10 @@ canvas{display:block}
     const race=e.target.closest('#startRace'),school=e.target.closest('#startTraining');
     if(race||school){e.preventDefault();const mode=!!school;if(window.__apexStarter){window.__apexStarter(mode);}else{pending=mode;const note=document.querySelector('.menuNote');if(note)note.textContent='Loading the racing engine…';}}
   });
-  window.addEventListener('error',function(){const note=document.querySelector('.menuNote');const menu=document.getElementById('mainMenu');if(note&&menu&&menu.style.display!=='none')note.textContent='Apex hit a loading error. Check your connection and reopen the game.';});
+  window.addEventListener('error',function(ev){const note=document.querySelector('.menuNote');const menu=document.getElementById('mainMenu');if(note&&menu&&menu.style.display!=='none')note.textContent='Loading error: '+(ev.message||'3D engine failed')+'. Reload the game.';else{let e=document.getElementById('apexError');if(!e){e=document.createElement('div');e.id='apexError';e.style.cssText='position:fixed;z-index:999999;left:8px;right:8px;bottom:8px;padding:12px;background:#651d27;color:white;border:1px solid #ff6575;border-radius:10px;font:12px system-ui;max-height:30vh;overflow:auto';document.body.appendChild(e);}e.textContent='APEX ERROR: '+(ev.message||'Unknown JavaScript error')+' · line '+(ev.lineno||'?');}});
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js'"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='https://unpkg.com/three@0.128.0/build/three.min.js'}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';this.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'}else{this.remove();const e=document.createElement('div');e.style.cssText='position:fixed;z-index:999999;inset:0;background:#101722;color:white;padding:24px;font:16px system-ui;display:grid;place-content:center;text-align:center';e.textContent='3D engine failed to load. Check your internet connection, then reload VELOCITY.';document.body.appendChild(e)}"></script>
 <script>
 const R=THREE;
 const $=id=>document.getElementById(id);
