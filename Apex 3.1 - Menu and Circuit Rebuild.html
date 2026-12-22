@@ -567,8 +567,27 @@ function frame(now){
   dxc.fillStyle=fuel<15?'#ef3434':fuel<35?'#f4b942':'#35df83';dxc.fillRect(105,20+(1-fuel/100)*74,8,Math.max(0,fuel/100*74));
   dxc.strokeStyle='#9aa8b8';dxc.lineWidth=1;dxc.strokeRect(103,18,12,78);
   dxc.fillStyle='#fff';dxc.font='bold 9px Arial';dxc.fillText(Math.round(fuel)+'%',96,108);
-  const warnings=[['TIRE',tireL<.25],['overC',useD],['FUEL',fuel<.15]];
-  warnings.forEach((w,i)=>{const x=14+i*39;dxc.fillStyle=w[1]?(w[0]==='overC'?'#ffad32':'#ff3434'):'#26313d';dxc.beginPath();dxc.arc(x+8,119,4,0,Math.PI*2);dxc.fill();dxc.fillStyle=w[1]?'#fff':'#8190a1';dxc.font='bold 7px Arial';dxc.textAlign='center';dxc.fillText(w[0],x+8,128);});
+  // Large pictogram warning lights: no tiny text. Active faults blink clearly.
+  const blink=Math.floor(performance.now()/360)%2===0;
+  const drawWarn=(kind,cx,cy,active,color)=>{
+    dxc.save();dxc.translate(cx,cy);
+    dxc.globalAlpha=active?(blink?1:0.28):0.2;
+    dxc.strokeStyle=active?color:'#8290a0';dxc.fillStyle=active?color:'#8290a0';dxc.lineWidth=3;dxc.lineJoin='round';
+    if(kind==='tire'){
+      dxc.beginPath();dxc.ellipse(0,0,8,14,0,0,Math.PI*2);dxc.stroke();
+      dxc.lineWidth=2;for(let j=-1;j<=1;j++){dxc.beginPath();dxc.moveTo(-4,j*6);dxc.lineTo(4,j*6);dxc.stroke();}
+    }else if(kind==='engine'){
+      dxc.beginPath();dxc.rect(-10,-7,17,14);dxc.rect(-5,-11,7,4);dxc.moveTo(7,-3);dxc.lineTo(11,-3);dxc.lineTo(11,4);dxc.lineTo(7,4);dxc.stroke();
+      dxc.beginPath();dxc.moveTo(-5,0);dxc.lineTo(-1,-4);dxc.lineTo(1,1);dxc.lineTo(5,-3);dxc.stroke();
+    }else{
+      dxc.beginPath();dxc.moveTo(0,-13);dxc.bezierCurveTo(10,-2,10,5,0,12);dxc.bezierCurveTo(-10,5,-10,-2,0,-13);dxc.stroke();
+      dxc.beginPath();dxc.moveTo(-4,2);dxc.lineTo(4,2);dxc.stroke();
+    }
+    dxc.restore();
+  };
+  drawWarn('tire',19,116,tireL<.25,'#ff2929');
+  drawWarn('engine',57,116,useD,'#ff2929');
+  drawWarn('fuel',95,116,fuel<15,'#ff2929');
   dxc.strokeStyle='rgba(255,255,255,.75)';dxc.lineWidth=2;dxc.strokeRect(1,1,126,126);dtx.needsUpdate=true;
   const lit=car.v>1?Math.floor(((car.v%12)/12)*10):0;
   revs.forEach((c,i)=>c.setHex(i<lit?(i<3?0x00ff44:i<6?0xff2200:0x2288ff):0x222222));
