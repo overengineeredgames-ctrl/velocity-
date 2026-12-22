@@ -290,7 +290,7 @@ wheel.add(new R.Mesh(new R.BoxGeometry(0.27,0.11,0.03),mCf));
 const acc=new R.Mesh(new R.BoxGeometry(0.27,0.012,0.032),mR);acc.position.y=-0.05;wheel.add(acc);
 [-1,1].forEach(s=>{
   const g=new R.Mesh(new R.BoxGeometry(0.07,0.17,0.05),mRub);g.position.set(s*0.155,-0.02,0);wheel.add(g);
-  const kn=new R.Mesh(new R.CylinderGeometry(0.018,0.018,0.02,12).rotateX(Math.PI/2),mG);kn.position.set(s*0.045,-0.022,0.02);wheel.add(kn);
+  // Keep the display face completely clear; the two former center knobs overlapped it.
 });
 const disp=new R.Mesh(new R.PlaneGeometry(0.105,0.105),new R.MeshBasicMaterial({map:dtx}));disp.position.set(0,0.012,0.0165);wheel.add(disp);
 [[-0.105,0.03,0xff2020],[-0.07,0.03,0xffd500],[-0.105,-0.012,0x2288ff],[-0.07,-0.012,0x22cc55],[0.105,0.03,0xff8800],[0.07,0.03,0xffffff],[0.105,-0.012,0xff2020],[0.07,-0.012,0x8844ff]].forEach(b=>{
