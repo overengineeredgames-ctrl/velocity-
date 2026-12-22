@@ -71,7 +71,16 @@ canvas{display:block}
 <div class="menuLabel">SELECT SESSION</div><div class="menuActions"><button class="primary" id="startRace">START RACE</button><button id="startTraining">DRIVING SCHOOL</button></div>
 <div class="menuNote">Choose a circuit, then start a full race or enter Driving School. Coastal GP: fast flowing corners. Desert Ring: wide, sweeping turns. Forest Run: tighter technical sections. Mobile controls are supported.</div>
 </div></div>
-<div id="trainingHud"><b>DRIVING SCHOOL</b><br><span id="trainingText">Checkpoint 1 / 6 · Follow the cyan gates</span></div>
+<div id="trainingSelect" style="display:none;position:fixed;inset:0;z-index:120;background:linear-gradient(135deg,#07111fee,#10263bee);align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto">
+  <div class="menuCard"><div class="menuEyebrow">VELOCITY RACING ACADEMY</div><div class="menuTitle" style="font-size:clamp(34px,8vw,54px)">DRIVING SCHOOL</div>
+  <div class="menuSub">Choose a skill course. Every course is open practice — keep driving and repeat as often as you like.</div>
+  <div class="menuChoices" style="grid-template-columns:1fr">
+    <button data-training="corner"><b>CORNERING ACADEMY</b><br><small>Gentle bends, medium corners, sharp turns and hairpins.</small></button>
+    <button data-training="simple"><b>SIMPLE OBSTACLE AVOIDANCE</b><br><small>Straightforward traffic practice. Dodge moving cars and stay clean.</small></button>
+    <button data-training="complex"><b>COMPLEX OBSTACLE AVOIDANCE</b><br><small>Moving traffic across turns, long straights and short sections.</small></button>
+  </div><div class="menuActions"><button id="trainingBack">BACK</button></div></div>
+</div>
+<div id="trainingHud"><b id="trainingTitle">DRIVING SCHOOL</b><br><span id="trainingText">Open practice · Drive as many laps as you want</span></div>
 <div class="hud" id="times">Lap: <b id="cur">0:00.000</b><br>Last: <span id="last">-</span><br>Best: <span id="best">-</span><br>Pos: <b id="pos">-</b><br>Tires: <b id="tyre">100</b>%<br>Δ <b id="dlt">-</b></div>
 <div class="hud" id="penalty" style="top:calc(env(safe-area-inset-top,0px) + 122px);left:10px;font-size:11px">Contacts: 0 / 3</div>
 <canvas class="hud" id="map" width="220" height="220"></canvas>
@@ -124,8 +133,12 @@ canvas{display:block}
   document.addEventListener('click',function(e){
     const track=e.target.closest('[data-track]');
     if(track){e.preventDefault();switchCircuit(track.dataset.track);return;}
+    const trainChoice=e.target.closest('[data-training]');
+    if(trainChoice){e.preventDefault();const mode=trainChoice.dataset.training;if(window.__apexStarter){window.__apexStarter(mode);}else{pending=mode;}return;}
+    if(e.target.closest('#trainingBack')){e.preventDefault();document.getElementById('trainingSelect').style.display='none';document.getElementById('mainMenu').style.display='flex';return;}
     const race=e.target.closest('#startRace'),school=e.target.closest('#startTraining');
-    if(race||school){e.preventDefault();const mode=!!school;if(window.__apexStarter){window.__apexStarter(mode);}else{pending=mode;const note=document.querySelector('.menuNote');if(note)note.textContent='Loading the racing engine…';}}
+    if(school){e.preventDefault();document.getElementById('mainMenu').style.display='none';document.getElementById('trainingSelect').style.display='flex';return;}
+    if(race){e.preventDefault();if(window.__apexStarter){window.__apexStarter(false);}else{pending=false;const note=document.querySelector('.menuNote');if(note)note.textContent='Loading the racing engine…';}}
   });
   window.addEventListener('error',function(ev){const note=document.querySelector('.menuNote');const menu=document.getElementById('mainMenu');if(note&&menu&&menu.style.display!=='none')note.textContent='Loading error: '+(ev.message||'3D engine failed')+'. Reload the game.';else{let e=document.getElementById('apexError');if(!e){e=document.createElement('div');e.id='apexError';e.style.cssText='position:fixed;z-index:999999;left:8px;right:8px;bottom:8px;padding:12px;background:#651d27;color:white;border:1px solid #ff6575;border-radius:10px;font:12px system-ui;max-height:30vh;overflow:auto';document.body.appendChild(e);}e.textContent='APEX ERROR: '+(ev.message||'Unknown JavaScript error')+' · line '+(ev.lineno||'?');}});
 })();
@@ -317,7 +330,7 @@ document.querySelectorAll('[data-k]').forEach(el=>{
 });
 var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,tireL=1,pitT=0,diff=1,gAt=null;
 let collisionHits=0,collisionCooldown=0,timePenalty=0,raceElapsed=0,fuel=100;
-let menuOpen=true,trainingMode=false,trainingCheckpoint=0;
+let menuOpen=true,trainingMode=false,trainingType='corner',trainingCheckpoint=0;
 const car={x:0,z:0,h:0,v:0,steer:0};
 let idx=N-14,half=false,lapStart=performance.now(),best=Infinity,lastIdx=idx;
 function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;fuel=100;pitT=0;collisionHits=0;collisionCooldown=0;timePenalty=0;raceElapsed=0;$('penalty').textContent='Contacts: 0 / 3';$('penalty').style.color='#fff';document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
@@ -414,10 +427,14 @@ document.getElementById('menu').onclick=()=>{const p=document.getElementById('pa
 const menuEl=$('mainMenu');
 document.querySelectorAll('[data-track]').forEach(b=>b.classList.toggle('selected',b.dataset.track===trackKey));
 document.getElementById('trackName').textContent='SELECTED: '+({coast:'COASTAL GP',desert:'DESERT RING',forest:'FOREST RUN'}[trackKey]||'COASTAL GP');
-function beginSession(training){trainingMode=training;menuOpen=false;menuEl.style.display='none';$('trainingHud').style.display=training?'block':'none';
-  trainingCheckpoint=0;trainingGates.forEach((g,i)=>g.visible=training);ai.forEach(a=>a.g.visible=!training);
+function beginSession(training){trainingMode=!!training;trainingType=training===true?'corner':(training||'corner');menuOpen=false;menuEl.style.display='none';$('trainingSelect').style.display='none';$('trainingHud').style.display=trainingMode?'block':'none';
+  trainingCheckpoint=0;trainingGates.forEach(g=>g.visible=trainingMode&&trainingType==='corner');ai.forEach(a=>a.g.visible=!trainingMode||trainingType!=='corner');
   $('res').style.display='none';$('panel').style.display='none';
-  reset();if(training){go=true;raceT=6;lightsEl.style.opacity=0;$('trainingText').textContent='Checkpoint 1 / 6 · Follow the cyan gates';}
+  reset();if(trainingMode){go=true;raceT=6;lightsEl.style.opacity=0;
+    const titles={corner:'CORNERING ACADEMY',simple:'SIMPLE OBSTACLE AVOIDANCE',complex:'COMPLEX OBSTACLE AVOIDANCE'};
+    $('trainingTitle').textContent=titles[trainingType]||'DRIVING SCHOOL';
+    $('trainingText').textContent=trainingType==='corner'?'Open practice · Gentle bends to hairpins · Repeat freely':trainingType==='simple'?'Open practice · Dodge moving traffic on the circuit · Repeat freely':'Open practice · Avoid traffic through turns and straights · Repeat freely';
+  }
 }
 window.__apexSetStarter(beginSession);
 
@@ -499,10 +516,12 @@ function frame(now){
   if(ghost&&ghost.length>2&&go&&!fin){const tN=now-lapStart;while(gi<ghost.length-1&&ghost[gi+1][0]<=tN)gi++;const g=ghost[gi];gh.visible=true;gh.position.set(g[1],0,g[2]);gh.rotation.y=g[3]+Math.PI;}else gh.visible=false;
   // rivals
   ai.forEach(a=>{
-    if(go&&!trainingMode){const k=Math.floor(a.s)%N,tg=Math.min(a.cap*diff,cornerLim[k]*a.pace*diff*(wet?0.88:1));a.v+=tg>a.v?Math.min(26*dt,tg-a.v):-Math.min(45*dt,a.v-tg);a.s+=a.v*dt/DS;}
+    if(go&&(!trainingMode||trainingType!=='corner')){const k=Math.floor(a.s)%N,tg=Math.min(a.cap*(trainingMode?0.78:diff),cornerLim[k]*a.pace*(trainingMode?0.78:diff)*(wet?0.88:1));a.v+=tg>a.v?Math.min(26*dt,tg-a.v):-Math.min(45*dt,a.v-tg);a.s+=a.v*dt/DS;}
     const k=Math.floor(a.s)%N,f=a.s%1,p=S[k],q=S[(k+1)%N],r=Rt[k];
     const px=p.x+(q.x-p.x)*f+r.x*a.lane,pz=p.z+(q.z-p.z)*f+r.z*a.lane;
-    a.g.position.set(px,0,pz);a.g.rotation.y=Math.atan2(T[k].x,T[k].z);a.x=px;a.z=pz;if(trainingMode){a.g.visible=false;return;}
+    a.g.position.set(px,0,pz);a.g.rotation.y=Math.atan2(T[k].x,T[k].z);a.x=px;a.z=pz;
+    if(trainingMode&&trainingType==='corner'){a.g.visible=false;return;}
+    a.g.visible=true;
     const dx=car.x-px,dz=car.z-pz,d=Math.hypot(dx,dz);
     if(d<2.65&&d>0.01){
       a.v*=Math.max(0,1-2*dt);
