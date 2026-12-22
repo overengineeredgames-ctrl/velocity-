@@ -74,6 +74,7 @@ canvas{display:block}
 <div id="trainingHud"><b>DRIVING SCHOOL</b><br><span id="trainingText">Checkpoint 1 / 6 · Follow the cyan gates</span></div>
 <div class="hud" id="times">Lap: <b id="cur">0:00.000</b><br>Last: <span id="last">-</span><br>Best: <span id="best">-</span><br>Pos: <b id="pos">-</b><br>Tires: <b id="tyre">100</b>%<br>Δ <b id="dlt">-</b></div>
 <div class="hud" id="penalty" style="top:calc(env(safe-area-inset-top,0px) + 122px);left:10px;font-size:11px">Contacts: 0 / 3</div>
+<div class="hud" id="fuelHud" style="top:calc(env(safe-area-inset-top,0px) + 148px);left:10px;font-size:11px;min-width:94px">FUEL <b id="fuelPct">100</b>%<div style="height:6px;background:#30343b;border-radius:5px;margin-top:4px;overflow:hidden"><div id="fuelBar" style="height:100%;width:100%;background:#38d878;border-radius:5px"></div></div></div>
 <canvas class="hud" id="map" width="220" height="220"></canvas>
 <div class="hud" id="spd"><span id="kmh">0</span><small>mph · G<span id="gear">1</span><br>DRS <span id="drsv">100</span>% · T<span id="tgt">0</span></small></div>
 <div class="hud" id="hint">Arrows / WASD to drive · R to reset<br>Tuck in behind a rival for a slipstream boost<br>T or tap the weather chip for rain<br>Your best lap becomes a cyan ghost car<br>Hold E (or the DRS button) on straights for a speed boost<br>Tires wear: stop 2s on the blue strip by the start line to change them<br>Follow the arrows: green = right speed, red = brake, blue = go faster (tap Line to hide)<br>On phone: use the buttons</div>
@@ -185,7 +186,26 @@ ribbon(W/2+2.2,W/2+6.8,0.018,i=>((Math.floor(i/5)%8)<2)?blueRun:greenRun);
 ribbon(-W/2-6.8,-W/2-2.2,0.018,i=>((Math.floor(i/5)%8)<2)?blueRun:greenRun);
 ribbon(W/2+6.8,W/2+7.15,0.03,()=>wht);ribbon(-W/2-7.15,-W/2-6.8,0.03,()=>wht);
 ribbon(-W/2+0.15,-W/2+0.38,0.04,()=>wht);ribbon(W/2-0.38,W/2-0.15,0.04,()=>wht);
-const pitC=new R.Color(0x1d6fd8);ribbon(-W/2+0.8,-W/2+2.6,0.045,i=>(i>N*0.96||i<N*0.03)?pitC:asph);
+const pitC=new R.Color(0x1d6fd8);
+// Dedicated pit lane running alongside the start/finish straight, with entry and exit links.
+(function(){
+  const start=Math.floor(N*0.955),end=Math.floor(N*1.035),pos=[],ix=[];
+  for(let j=0;j<=end-start;j++){
+    const k=(start+j)%N,p=S[k],r=Rt[k];
+    pos.push(p.x+r.x*9.4,0.055,p.z+r.z*9.4,p.x+r.x*14.8,0.055,p.z+r.z*14.8);
+    if(j<end-start){const a=j*2;ix.push(a,a+1,a+2,a+1,a+3,a+2);}
+  }
+  const g=new R.BufferGeometry();g.setAttribute('position',new R.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();
+  scene.add(new R.Mesh(g,new R.MeshLambertMaterial({color:0x30343a,side:R.DoubleSide})));
+  const lineMat=new R.MeshBasicMaterial({color:0xf4f4f4});
+  [-1,1].forEach(side=>{
+    const points=[];
+    for(let j=0;j<=end-start;j++){const k=(start+j)%N,p=S[k],r=Rt[k],o=side<0?9.4:14.8;points.push(new R.Vector3(p.x+r.x*o,0.085,p.z+r.z*o));}
+    const line=new R.Line(new R.BufferGeometry().setFromPoints(points),lineMat);scene.add(line);
+  });
+  const entry=new R.Mesh(new R.BoxGeometry(5.4,0.04,1.4),new R.MeshBasicMaterial({color:0x1d6fd8}));
+  const exit=entry.clone();[entry,exit].forEach((m,n)=>{const k=n?Math.floor(N*.035):Math.floor(N*.955),p=S[k],r=Rt[k];m.position.set(p.x+r.x*12.1,0.09,p.z+r.z*12.1);m.rotation.y=Math.atan2(T[k].x,T[k].z);scene.add(m);});
+})();
 
 // start line + gantry
 (function(){
@@ -235,6 +255,18 @@ const stripe=new R.Mesh(new R.BoxGeometry(0.08,0.012,3.2),new R.MeshLambertMater
   const intake=new R.Mesh(new R.BoxGeometry(0.4,0.3,0.04),mK);intake.position.set(s*0.55,0.55,-1.32);rig.add(intake);
 });
 const scut=new R.Mesh(new R.BoxGeometry(0.72,0.2,0.5),mR);scut.position.set(0,0.83,-1.05);rig.add(scut);
+ // F1-inspired aero details: sculpted sidepods, front wing and cockpit halo.
+ [-1,1].forEach(side=>{
+   const pod=new R.Mesh(new R.BoxGeometry(0.62,0.34,1.65),mR);pod.position.set(side*.82,.43,-.15);rig.add(pod);
+   const podTop=new R.Mesh(new R.BoxGeometry(.58,.08,1.25),mK);podTop.position.set(side*.82,.63,-.18);rig.add(podTop);
+   rod([side*.52,.58,-.72],[side*.93,.62,-.92],.025);
+ });
+ const frontWing=new R.Group();
+ const wingMain=new R.Mesh(new R.BoxGeometry(3.0,.09,.48),mK);wingMain.position.set(0,.16,-4.02);frontWing.add(wingMain);
+ [-1,1].forEach(side=>{const flap=new R.Mesh(new R.BoxGeometry(.62,.07,.62),mR);flap.position.set(side*1.25,.18,-4.18);flap.rotation.y=side*.12;frontWing.add(flap);});
+ rig.add(frontWing);
+ const halo=new R.Mesh(new R.TorusGeometry(.43,.035,8,24,Math.PI),mK);halo.position.set(0,1.02,-.68);halo.rotation.z=Math.PI;rig.add(halo);
+ const haloPost=new R.Mesh(new R.BoxGeometry(.055,.32,.055),mK);haloPost.position.set(0,.88,-.35);rig.add(haloPost);
 const tires=[];
 [-1,1].forEach(s=>{
   const pivot=new R.Group();pivot.position.set(s*1.05,0.34,-2.9);rig.add(pivot);
@@ -289,11 +321,11 @@ document.querySelectorAll('[data-k]').forEach(el=>{
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=0));
 });
 var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,tireL=1,pitT=0,diff=1,gAt=null;
-let collisionHits=0,collisionCooldown=0,timePenalty=0,raceElapsed=0;
+let collisionHits=0,collisionCooldown=0,timePenalty=0,raceElapsed=0,fuel=100;
 let menuOpen=true,trainingMode=false,trainingCheckpoint=0;
 const car={x:0,z:0,h:0,v:0,steer:0};
 let idx=N-14,half=false,lapStart=performance.now(),best=Infinity,lastIdx=idx;
-function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;pitT=0;collisionHits=0;collisionCooldown=0;timePenalty=0;raceElapsed=0;$('penalty').textContent='Contacts: 0 / 3';$('penalty').style.color='#fff';document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
+function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;fuel=100;pitT=0;collisionHits=0;collisionCooldown=0;timePenalty=0;raceElapsed=0;$('penalty').textContent='Contacts: 0 / 3';$('penalty').style.color='#fff';document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
 reset();
 const fmt=t=>{const m=Math.floor(t/60000),s=((t%60000)/1000).toFixed(3).padStart(6,'0');return m+':'+s;};
 function near(){let best=1e12,b=idx;
@@ -450,11 +482,11 @@ function frame(now){
   const useD=go&&!fin&&keys.drs&&drsC>0&&!K.down&&Math.abs(car.steer)<0.3&&car.v>35;
   if(useD){car.v+=14*dt;drsC=Math.max(0,drsC-0.3*dt);}else drsC=Math.min(1,drsC+0.12*dt);
   w2.rotation.x+=((useD?-0.05:0.3)-w2.rotation.x)*Math.min(1,dt*10);$('drsv').textContent=Math.round(drsC*100);
-  if(go&&!fin)tireL=Math.max(0,tireL-dt*(0.001+0.012*Math.abs(car.steer)*car.v/95+(K.down?0.004*car.v/95:0)));
+  if(go&&!fin){tireL=Math.max(0,tireL-dt*(0.001+0.012*Math.abs(car.steer)*car.v/95+(K.down?0.004*car.v/95:0)));fuel=Math.max(0,fuel-dt*(0.012+0.024*(car.v/95)+(useD?0.006:0)));if(fuel<=0)car.v=Math.max(0,car.v-18*dt);}
   const inPit=idx>N*0.96||idx<N*0.03,pitEl=$('pit');
-  if(go&&!fin&&inPit&&car.v<2&&tireL<0.99){pitT+=dt;if(pitT>=2){tireL=1;pitT=0;}pitEl.style.display='block';pitEl.textContent='PIT STOP '+Math.round(Math.min(100,pitT/2*100))+'%';}
-  else{pitT=0;if(go&&!fin&&inPit&&tireL<0.7){pitEl.style.display='block';pitEl.textContent='Stop here to change tires';}else pitEl.style.display='none';}
-  $('tyre').textContent=Math.round(tireL*100);
+  if(go&&!fin&&inPit&&car.v<2&&tireL<0.99){pitT+=dt;if(pitT>=3){tireL=1;fuel=100;pitT=0;}pitEl.style.display='block';pitEl.textContent='PIT STOP · TYRES + FUEL '+Math.round(Math.min(100,pitT/3*100))+'%';}
+  else{pitT=0;if(go&&!fin&&inPit&&(tireL<0.7||fuel<35)){pitEl.style.display='block';pitEl.textContent='PIT LANE · Stop for tyres + fuel';}else pitEl.style.display='none';}
+  $('tyre').textContent=Math.round(tireL*100);$('fuelPct').textContent=Math.round(fuel);$('fuelBar').style.width=fuel+'%';$('fuelBar').style.background=fuel<20?'#ef4444':(fuel<40?'#f5b942':'#38d878');
   const dl=$('dlt');if(ghost&&gAt&&go&&!fin&&gAt[idx]!=null){const dd=((now-lapStart)-gAt[idx])/1000;dl.textContent=(dd>0?'+':'')+dd.toFixed(2);dl.style.color=dd>0?'#ff6b6b':'#5dff8a';}else{dl.textContent='-';dl.style.color='';}
   car.v-=(2+car.v*car.v*0.0007)*dt;
   if(off)car.v-=(8+car.v*0.2)*dt;
