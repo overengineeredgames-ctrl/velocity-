@@ -68,6 +68,8 @@ canvas{display:block}
 <div class="menuSub">FIRST PERSON FORMULA RACING · OEG CIRCUIT SERIES<br><span id="trackName"></span></div>
 <div class="menuLabel">CHOOSE YOUR CIRCUIT</div><div class="menuChoices" id="trackChoices">
 <button data-track="coast">Coastal GP</button><button data-track="desert">Desert Ring</button><button data-track="forest">Forest Run</button></div>
+<div class="menuLabel">RACE DISTANCE</div><div class="menuChoices" id="raceDistance"><button data-laps="3" class="selected">3 LAPS</button><button data-laps="5">5 LAPS</button><button data-laps="10">10 LAPS</button></div>
+<div class="menuLabel">RIVAL DIFFICULTY</div><div class="menuChoices" id="raceDifficulty"><button data-ai="0.9">EASY</button><button data-ai="1" class="selected">NORMAL</button><button data-ai="1.12">HARD</button></div>
 <div class="menuLabel">SELECT SESSION</div><div class="menuActions"><button class="primary" id="startRace">START RACE</button><button id="startTraining">DRIVING SCHOOL</button></div>
 <div class="menuNote">Choose a circuit, then start a full race or enter Driving School. Coastal GP: fast flowing corners. Desert Ring: wide, sweeping turns. Forest Run: tighter technical sections. Mobile controls are supported.</div>
 </div></div>
@@ -137,6 +139,10 @@ canvas{display:block}
   document.addEventListener('click',function(e){
     const track=e.target.closest('[data-track]');
     if(track){e.preventDefault();switchCircuit(track.dataset.track);return;}
+    const lapsChoice=e.target.closest('[data-laps]');
+    if(lapsChoice){e.preventDefault();const root=window.parent!==window?window.parent:window;root.__APEX_RACE_LAPS=Number(lapsChoice.dataset.laps);document.querySelectorAll('[data-laps]').forEach(b=>b.classList.toggle('selected',b===lapsChoice));return;}
+    const aiChoice=e.target.closest('[data-ai]');
+    if(aiChoice){e.preventDefault();const root=window.parent!==window?window.parent:window;root.__APEX_RACE_DIFF=Number(aiChoice.dataset.ai);document.querySelectorAll('[data-ai]').forEach(b=>b.classList.toggle('selected',b===aiChoice));return;}
     const failureChoice=e.target.closest('[data-failure]');
     if(failureChoice){e.preventDefault();window.__APEX_TRAINING_SCENARIO=failureChoice.dataset.failure;switchCircuit('academy_failure');return;}
     const trainChoice=e.target.closest('[data-training]');
@@ -347,14 +353,16 @@ document.querySelectorAll('[data-k]').forEach(el=>{
   el.addEventListener('pointerdown',e=>{keys[k]=1;startAudio();e.preventDefault();});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=0));
 });
-var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,tireL=1,pitT=0,diff=1,gAt=null;
+const settingsRoot=window.parent!==window?window.parent:window;
+var ai=[],raceT=0,go=false,plaps=0,lapsDone=0,fin=false,wet=false,rec=[],ghost=null,gi=0,drsC=1,tireL=1,pitT=0,diff=Number(settingsRoot.__APEX_RACE_DIFF)||1,gAt=null;
+let raceLaps=Number(settingsRoot.__APEX_RACE_LAPS)||3;
 let collisionHits=0,collisionCooldown=0,timePenalty=0,raceElapsed=0,fuel=100;
 let engineHeat=0,engineFailed=false;
 let menuOpen=true,trainingMode=false,trainingType='corner',trainingCheckpoint=0;
 if(trackKey.startsWith('academy_'))trainingType=trackKey.slice(8);
 const car={x:0,z:0,h:0,v:0,steer:0};
-let idx=N-14,half=false,lapStart=performance.now(),best=Infinity,lastIdx=idx;
-function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;fuel=100;engineHeat=0;engineFailed=false;pitT=0;collisionHits=0;collisionCooldown=0;timePenalty=0;raceElapsed=0;$('penalty').textContent='Contacts: 0 / 3';$('penalty').style.color='#fff';document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
+let idx=N-14,half=false,lapStart=performance.now(),best=Infinity,lastIdx=idx,sessionBest=Infinity,sessionLapCount=0;
+function reset(){idx=N-14;plaps=0;raceT=0;go=false;lapsDone=0;fin=false;rec=[];gi=0;tireL=1;fuel=100;engineHeat=0;engineFailed=false;pitT=0;collisionHits=0;collisionCooldown=0;timePenalty=0;raceElapsed=0;sessionBest=Infinity;sessionLapCount=0;$('penalty').textContent='Contacts: 0 / 3';$('penalty').style.color='#fff';document.getElementById('res').style.display='none';ai.forEach(a=>{a.s=a.s0;a.v=0;});const p=S[idx];car.x=p.x;car.z=p.z;car.h=Math.atan2(-T[idx].x,-T[idx].z);car.v=0;car.steer=0;lapStart=performance.now();half=false;}
 reset();
 const fmt=t=>{const m=Math.floor(t/60000),s=((t%60000)/1000).toFixed(3).padStart(6,'0');return m+':'+s;};
 function near(){let best=1e12,b=idx;
@@ -448,6 +456,8 @@ document.getElementById('menu').onclick=()=>{const p=document.getElementById('pa
 const menuEl=$('mainMenu');
 document.querySelectorAll('[data-track]').forEach(b=>b.classList.toggle('selected',b.dataset.track===trackKey));
 document.getElementById('trackName').textContent='SELECTED: '+({coast:'COASTAL GP',desert:'DESERT RING',forest:'FOREST RUN'}[trackKey]||'COASTAL GP');
+document.querySelectorAll('[data-laps]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.laps)===raceLaps));
+document.querySelectorAll('[data-ai]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.ai)===diff));
 function beginSession(training){trainingMode=!!training;trainingType=training===true?'corner':(training||'corner');menuOpen=false;menuEl.style.display='none';$('trainingSelect').style.display='none';$('trainingHud').style.display=trainingMode?'block':'none';
   trainingCheckpoint=0;trainingGates.forEach(g=>g.visible=trainingMode&&trainingType==='corner');ai.forEach(a=>a.g.visible=!trainingMode||trainingType!=='corner');
   $('res').style.display='none';$('panel').style.display='none';
@@ -482,7 +492,7 @@ document.getElementById('nt').onclick=()=>{night=!night;applyEnv();};
 // livery
 const liv=[['Red',0xd62020],['Blue',0x1e5bd6],['Yellow',0xf2b705],['Green',0x16a34a],['Silver',0xb8bcc4],['Black',0x222226]];let li=0;
 document.getElementById('lv').onclick=()=>{li=(li+1)%liv.length;mR.color.set(liv[li][1]);document.getElementById('lv').textContent='Livery: '+liv[li][0];};
-const dfn=[['Easy',0.9],['Normal',1],['Hard',1.12]];let dfi=1;
+const dfn=[['Easy',0.9],['Normal',1],['Hard',1.12]];let dfi=diff>1?2:(diff<1?0:1);
 document.getElementById('df').onclick=()=>{dfi=(dfi+1)%3;diff=dfn[dfi][1];document.getElementById('df').textContent='Rivals: '+dfn[dfi][0];};
 // ---- Racing line ----
 const gOff=[],lineOff=[],raw=[];
@@ -535,7 +545,7 @@ function frame(now){
   const lim=W/2+9;
   if(Math.abs(lat)>lim){car.v*=Math.max(0,1-1.2*dt);}
   // lap timing
-  if(!trainingMode&&lastIdx>N*0.9&&idx<N*0.1){if(half){const t=now-lapStart;$('last').textContent=fmt(t);if(t<best){best=t;$('best').textContent=fmt(t);ghost=rec;gAt=new Array(N).fill(null);ghost.forEach(e=>{if(gAt[e[4]]===null)gAt[e[4]]=e[0];});}lapsDone++;if(lapsDone>=3&&!fin){fin=true;const rk=1+ai.filter(a=>a.s>(plaps+1)*N+idx).length,el=$('res');el.innerHTML=(rk===1?'<b>🏆 You won!</b>':'<b>Finished P'+rk+'/'+(ai.length+1)+'</b>')+'<br>Best lap '+fmt(best)+'<br>Race time '+fmt(raceElapsed*1000)+'<br>'+(timePenalty?'5-second collision penalty · Adjusted '+fmt(raceElapsed*1000+timePenalty*1000):'No time penalties')+'<br>Tap or press R to race again';el.style.display='block';el.onclick=reset;}}lapStart=now;half=false;plaps++;rec=[];gi=0;}
+  if(!trainingMode&&lastIdx>N*0.9&&idx<N*0.1){if(half){const t=now-lapStart;$('last').textContent=fmt(t);sessionLapCount++;if(t<sessionBest)sessionBest=t;if(t<best){best=t;$('best').textContent=fmt(t);ghost=rec;gAt=new Array(N).fill(null);ghost.forEach(e=>{if(gAt[e[4]]===null)gAt[e[4]]=e[0];});}lapsDone++;if(lapsDone>=raceLaps&&!fin){fin=true;const rk=1+ai.filter(a=>a.s>(plaps+1)*N+idx).length,el=$('res');el.innerHTML=(rk===1?'<b>🏆 YOU WON!</b>':'<b>FINISHED P'+rk+'/'+(ai.length+1)+'</b>')+'<br>'+({coast:'COASTAL GP',desert:'DESERT RING',forest:'FOREST RUN'}[trackKey]||'GRAND PRIX')+' · '+raceLaps+' LAPS<br>Fastest lap '+fmt(sessionBest)+'<br>Race time '+fmt(raceElapsed*1000)+'<br>Contacts: '+collisionHits+' · Penalty: '+(timePenalty?'+'+timePenalty.toFixed(1)+'s':'None')+'<br>Fuel remaining: '+Math.round(fuel)+'% · Tyre life: '+Math.round(tireL*100)+'%<br>Tap to restart the race';el.style.display='block';el.onclick=reset;}}lapStart=now;half=false;plaps++;rec=[];gi=0;}
   if(idx>N*0.45&&idx<N*0.55)half=true;lastIdx=idx;
   // ghost
   if(go&&!fin)rec.push([now-lapStart,car.x,car.z,car.h,idx]);
@@ -602,7 +612,7 @@ function frame(now){
   // HUD
   $('kmh').textContent=Math.round(car.v*2.237);$('gear').textContent=Math.min(8,1+Math.floor(car.v/12));
   $('cur').textContent=go?fmt(now-lapStart):'0:00.000';drawMap();
-  const pp=plaps*N+idx;$('pos').textContent='P'+(1+ai.filter(a=>a.s>pp).length)+'/'+(ai.length+1)+' · Lap '+Math.min(3,lapsDone+1)+'/3';
+  const pp=plaps*N+idx;$('pos').textContent='P'+(1+ai.filter(a=>a.s>pp).length)+'/'+(ai.length+1)+' · Lap '+Math.min(raceLaps,lapsDone+1)+'/'+raceLaps;
   const gr=Math.min(8,1+Math.floor(car.v/12));
   dxc.clearRect(0,0,128,128);dxc.fillStyle='#07101b';dxc.fillRect(0,0,128,128);
   // Compact track map on the left; vertical fuel gauge on the right.
